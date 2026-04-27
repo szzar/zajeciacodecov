@@ -1,11 +1,14 @@
 from datetime import datetime
+from typing import List
+from src.models import Apartment, Bill, Parameters, Tenant
+from src.models import ApartmentEvent, TenantBlacklistEntry
+from src.models import TenantSettlement, Transfer, ApartmentSettlement
 
-from src.models import Apartment, Bill, Parameters, Tenant, ApartmentEvent, TenantBlacklistEntry, TenantSettlement, Transfer, ApartmentSettlement
-from typing import List, Tuple
 
 class Manager:
     def __init__(self, parameters: Parameters):
-        self.parameters = parameters 
+        """Constructor method"""
+        self.parameters = parameters
 
         self.apartments = {}
         self.tenants = {}
@@ -13,20 +16,21 @@ class Manager:
         self.bills = []
         self.tenants_blacklist = []
         self.apartment_events = []
-       
         self.load_data()
 
     def load_data(self):
+        """Loads data"""
         self.apartments = Apartment.from_json_file(self.parameters.apartments_json_path)
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
         self.transfers = Transfer.from_json_file(self.parameters.transfers_json_path)
         self.bills = Bill.from_json_file(self.parameters.bills_json_path)
-        self.tenants_blacklist = TenantBlacklistEntry.from_json_file(self.parameters.tenants_blacklist_json_path)
-        
+        self.tenants_blacklist = TenantBlacklistEntry.from_json_file(self.parameters.tenants_blacklist_json_path)     
     def load_additional_data(self):
+        """Loads additional data"""
         self.apartment_events = ApartmentEvent.from_json_file(self.parameters.apartment_events_json_path)
 
     def generate_apartment_events_report(self, apartment_key: str, only_unsolved: bool = True) -> List[ApartmentEvent]:
+        """Returns apartment events"""
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
         return [
@@ -35,15 +39,18 @@ class Manager:
         ]
 
     def check_tenants_apartment_keys(self) -> bool:
+        """Checks whether a tenant is assigned to a valid apartment"""
         for tenant in self.tenants.values():
             if tenant.apartment not in self.apartments:
                 return False
         return True
     
     def get_apartment(self, apartment_key: str) -> Apartment | None:
+        """Returns apartment key"""
         return self.apartments.get(apartment_key, None)
 
     def get_apartment_costs(self, apartment_key: str, year: int = None, month: int = None) -> float | None:
+        """Returns total cost of apartment"""
         if month is not None and (month < 1 or month > 12):
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
@@ -55,6 +62,7 @@ class Manager:
         return total_cost
 
     def get_settlement(self, apartment_key: str, year: int, month: int) -> ApartmentSettlement | None:
+        """Returns settlement costs"""
         if month < 1 or month > 12:
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
@@ -72,6 +80,7 @@ class Manager:
         )
     
     def create_tenants_settlements(self, apartment_settlement: ApartmentSettlement) -> List[TenantSettlement] | None:
+        """Creates tenant settlements"""
         if apartment_settlement.month < 1 or apartment_settlement.month > 12:
             raise ValueError("Month must be between 1 and 12")
         if apartment_settlement.apartment not in self.apartments:
@@ -91,6 +100,7 @@ class Manager:
         for tenant in tenants_in_apartment ] 
     
     def get_debtors(self, apartment_key: str, year: int, month: int) -> List[str]:
+        """Returns tenants that are indebted"""
         if month < 1 or month > 12:
             raise ValueError("Month must be between 1 and 12")
         output = []
@@ -105,24 +115,28 @@ class Manager:
         return output
     
     def calculate_tax(self, year: int, month: int, tax_rate: float) -> float:
+        """Returns tax"""
         total_income = sum([transfer.amount_pln for transfer in self.transfers if transfer.settlement_year == year and transfer.settlement_month == month])
         return round(total_income * tax_rate, 0)
     
     def check_deposits(self) -> float:
+        """Returns deposits"""
         total_deposits = 0.0
         total_due = 0.0
-        for tenant_key, tenant in self.tenants.items():
+        for _, tenant in self.tenants.items():
             total_deposits += sum([transfer.amount_pln for transfer in self.transfers if self.tenants[transfer.tenant].name == tenant.name and transfer.type == 'deposit'])
             total_due += tenant.deposit_pln
         
         return total_deposits - total_due
     
     def get_annual_balance(self, year: int) -> float:
+        """Returns annual balance"""
         total_income = sum([transfer.amount_pln for transfer in self.transfers if transfer.settlement_year == year])
         total_due = sum([bill.amount_pln for bill in self.bills if bill.settlement_year == year])
         return total_income - total_due
     
     def has_any_bills(self, apartment_key: str, year: int, month: int) -> bool:
+        """Checks whether any bills exist for an apartment in settlement period"""
         if month < 1 or month > 12:
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
@@ -130,12 +144,14 @@ class Manager:
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
     
     def check_transfers_amount_range(self) -> bool:
+        """Checks whether all transfers fall within the range"""
         for transfer in self.transfers:
             if transfer.amount_pln > self.parameters.max_transfer_pln or transfer.amount_pln < -self.parameters.max_refund_pln:
                 return False
         return True
     
     def check_tenant_blacklist(self, tenant_name: str) -> bool:
+        """Checks whether a tenant is on the blacklist"""
         return any([entry for entry in self.tenants_blacklist if entry.tenant == tenant_name])
     
     def check_transfers_tenant(self) -> bool:

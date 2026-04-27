@@ -63,7 +63,7 @@ def test_load_additional_data(setup_manager):
 
 
 def test_generate_apartment_events_report_unsolved(setup_manager):
-    manager, unimp = setup_manager
+    manager, _ = setup_manager
     
     manager.apartment_events = [
         ApartmentEvent(date="2023-01-01", apartment="apt-1", description="Cieknie kran", solved=False),
@@ -79,7 +79,7 @@ def test_generate_apartment_events_report_unsolved(setup_manager):
 
 
 def test_generate_apartment_events_report_all(setup_manager):
-    manager, unimp =setup_manager
+    manager, _ =setup_manager
     
     manager.apartment_events = [
         ApartmentEvent(date="2023-01-01",apartment= "apt-1", description="Cieknie kran", solved=False),
@@ -93,7 +93,7 @@ def test_generate_apartment_events_report_all(setup_manager):
 
 def test_generate_apartment_events_report_invalid_apartment(setup_manager):
 
-    manager, unimp = setup_manager
+    manager, _ = setup_manager
 
     with pytest.raises(ValueError, match="Apartment key does not exist"):
         manager.generate_apartment_events_report("NOT_EXISTING")
